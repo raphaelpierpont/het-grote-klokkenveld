@@ -28,28 +28,39 @@ figure.quarter{background:#fff0bf}
 .minute{height:34%;width:3%;background:#a83324}.pin{position:absolute;width:8%;aspect-ratio:1;background:#152d50;border-radius:50%;top:46%;left:46%}
 figcaption{font-size:.8rem;line-height:1.2;margin-top:6px;min-height:1.35em}
 .blank{display:block;width:75%;height:1rem;margin:0 auto;border-bottom:1px solid #64738a}
-@media(max-width:480px){.logo{display:none}.clocks{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){.logo{display:none}}
 @media print{
 @page{size:landscape;margin:9mm}
 *{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{background:white}main{width:100%;padding:0}header{background:white;color:#172b46;padding:0 0 3mm;border-radius:0}h1{font-size:19pt}header p,.logo,.controls,.legend{display:none}
 #field{gap:1.5mm}.row{padding:1mm 2mm;break-inside:avoid}.clocks{grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:1mm}
 h2{font-size:9pt;margin-bottom:1mm}.face{width:min(100%,15mm)}.number{font-size:6pt}figure{padding:1mm}figcaption{font-size:7pt}
 }
-/* Keep the hour labels beside the clocks and the time sequence intact. */
-#field{gap:0;overflow:auto;border:1px solid #d3dff2;border-radius:16px;background:white}
-.row{display:grid;grid-template-columns:clamp(76px,12vw,118px) minmax(0,1fr);gap:0;align-items:stretch;min-width:var(--row-width);padding:0;border:0;border-radius:0}
+/* Equal columns keep all clock faces the same size within a worksheet. */
+#field{gap:0;border:1px solid #d3dff2;border-radius:16px;background:white}
+.row{display:grid;grid-template-columns:clamp(76px,12vw,118px) minmax(0,1fr);gap:0;align-items:stretch;padding:0;border:0;border-radius:0}
 .row+.row{border-top:1px solid #d3dff2}
-.row h2{display:grid;align-content:center;position:sticky;left:0;z-index:1;margin:0;padding:8px;background:#e2ecfd;border-right:1px solid #d3dff2}
+.row h2{display:grid;align-content:center;margin:0;padding:8px;background:#e2ecfd;border-right:1px solid #d3dff2}
 .row .clocks{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:2px;padding:3px}
-.row .clocks.split{grid-template-columns:minmax(0,1.618034fr) minmax(0,1fr);gap:0;padding:3px 0}
-.clock-group{display:grid;grid-template-columns:repeat(var(--group-count),minmax(0,1fr));gap:2px;padding:0 3px}
-.clock-group+.clock-group{border-left:2px solid #9eafc9}
 .row figure{border-radius:4px}
+.row .whole-hour{box-shadow:inset 2px 0 #9eafc9}
+@media screen and (max-width:960px){
+  /* On narrow screens the hour heading uses the smaller part of the golden ratio. */
+  .row{--clock-space:100px;grid-template-columns:calc(var(--clock-space) * .618034) minmax(0,1fr)}
+  .row h2{padding:5px;font-size:.85rem}
+  .row .clocks{grid-template-columns:repeat(min(var(--count),4),minmax(0,1fr))}
+  .row .face{width:min(100%,var(--clock-space))}
+}
+@media screen and (max-width:540px){
+  .row{--clock-space:88px}
+  #field[data-count="4"] .clocks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #field[data-count="12"] .clocks{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media screen and (max-width:400px){
+  #field[data-count="12"] .clocks{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media print{
-  #field{overflow:visible}
-  .row{min-width:0;grid-template-columns:21mm minmax(0,1fr)}
-  .row h2{position:static;padding:1mm 2mm}
-  .clock-group{padding:0 1mm}
+  .row{grid-template-columns:21mm minmax(0,1fr)}
+  .row h2{padding:1mm 2mm}
 }
 </style>
 </head>
@@ -127,27 +138,19 @@ function render() {
   const field = byId('field');
   field.replaceChildren();
   field.style.setProperty('--count',columnMinutes.length);
-  field.style.setProperty('--row-width', (82 + columnMinutes.length * 72) + 'px');
-  field.tabIndex = 0;
+  field.dataset.count = columnMinutes.length;
   const hasSplit = order === 'spoken' && columnMinutes.some(minute => minute >= 20);
   const rowHours = order === 'spoken' ? [12, ...hours.slice(0,11)] : hours;
   for (const rowHour of selected === 'all' ? rowHours : [Number(selected)]) {
     const row = make('section','row');
     const title = order === 'spoken' ? 'Rond ' + names[rowHour] : rowHour + ' uur';
-    const cards = make('div',hasSplit ? 'clocks split' : 'clocks');
-    const before = make('div','clock-group');
-    const after = make('div','clock-group');
-    if (hasSplit) {
-      const splitIndex = columnMinutes.findIndex(minute => minute === 0);
-      before.style.setProperty('--group-count',splitIndex);
-      after.style.setProperty('--group-count',columnMinutes.length - splitIndex);
-      cards.append(before,after);
-    }
+    const cards = make('div','clocks');
     for (const minute of columnMinutes) {
       const {actual, spoken} = timeFor(rowHour,minute,order);
       const words = phrases[minute/5].replace('%',names[spoken]);
       const digital = pad(actual) + ':' + pad(minute) + ' / ' + pad(actual+12) + ':' + pad(minute);
       const card = make('figure',minute % 15 === 0 ? 'quarter' : '');
+      if (hasSplit && minute === 0) card.classList.add('whole-hour');
       card.append(clock(actual,minute,labels === 'blank' ? 'Analoge oefenklok' : 'Analoge klok, ' + words));
       const caption = make('figcaption');
       if (labels === 'blank') {
@@ -158,8 +161,7 @@ function render() {
         if (labels !== 'words') caption.append(make('div','',digital));
       }
       card.append(caption);
-      const group = hasSplit ? (minute >= 20 ? before : after) : cards;
-      group.append(card);
+      cards.append(card);
     }
     row.append(make('h2','',title),cards);
     field.append(row);
