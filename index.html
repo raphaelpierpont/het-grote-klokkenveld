@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Leer klokkijken met een aanpasbaar overzicht en printbare oefenbladen.">
+<title>Het Grote Klokkenveld</title>
+<style>
+:root{font-family:"Trebuchet MS",system-ui,sans-serif;color:#172b46;background:#edf4ff;line-height:1.45}
+*{box-sizing:border-box}body{margin:0}main{width:min(1560px,100%);margin:auto;padding:clamp(16px,4vw,48px)}
+header{border-radius:24px;background:#152d50;color:white;padding:clamp(20px,4vw,42px);display:flex;align-items:center;gap:20px}
+h1{font-size:clamp(1.8rem,5vw,3.3rem);line-height:1.03;margin:0;letter-spacing:-.035em}p{margin:.55rem 0 0}
+.logo{background:#ffd46a;color:#152d50;width:64px;height:64px;flex:none;border-radius:20px;display:grid;place-items:center;font-size:32px}
+.controls{background:white;border:1px solid #d3dff2;border-radius:18px;padding:16px;margin:18px 0;display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+label{display:grid;gap:4px;font-size:.9rem;font-weight:bold;flex:1 1 135px}
+button,select{font:inherit;border-radius:9px;padding:9px 12px;min-height:42px}select{background:white;color:inherit;border:1px solid #9eafc9;width:100%}
+button{cursor:pointer;border:1px solid #9eafc9;background:#fff;color:#172b46;font-weight:bold}
+.primary{color:white;background:#234ec8;border-color:#234ec8}button:hover{filter:brightness(.94)}:focus-visible{outline:3px solid #b95000;outline-offset:3px}
+#status{margin:0;color:#24447a;font-weight:bold}#status:empty{display:none}
+#manual{flex-basis:100%;width:100%;font:inherit}.legend{margin:0 0 12px}.legend b{color:#234ec8}.legend b+b{color:#a83324}
+#field{display:grid;gap:10px}.row{background:white;border:1px solid #d3dff2;border-radius:16px;padding:10px 12px}
+h2{font-size:1rem;margin:0 0 6px}.clocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));gap:5px}
+figure{min-width:0;margin:0;text-align:center;border-radius:10px;padding:5px;background:#f2f6fd}
+figure.quarter{background:#fff0bf}
+.face{display:block;width:min(100%,112px);aspect-ratio:1;margin:auto;border:2px solid #263a58;border-radius:50%;position:relative;background:white;color:#152d50}
+.number{position:absolute;transform:translate(-50%,-50%);font-size:clamp(.65rem,1.15vw,.85rem);font-weight:bold}
+.hand{position:absolute;left:50%;bottom:50%;width:4%;border-radius:8px;background:#234ec8;transform-origin:50% 100%;height:25%}
+.minute{height:34%;width:3%;background:#a83324}.pin{position:absolute;width:8%;aspect-ratio:1;background:#152d50;border-radius:50%;top:46%;left:46%}
+figcaption{font-size:.8rem;line-height:1.2;margin-top:6px;min-height:1.35em}
+.blank{display:block;width:75%;height:1rem;margin:0 auto;border-bottom:1px solid #64738a}
+@media(max-width:480px){.logo{display:none}.clocks{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media print{
+@page{size:landscape;margin:9mm}
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{background:white}main{width:100%;padding:0}header{background:white;color:#172b46;padding:0 0 3mm;border-radius:0}h1{font-size:19pt}header p,.logo,.controls,.legend{display:none}
+#field{gap:1.5mm}.row{padding:1mm 2mm;break-inside:avoid}.clocks{grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:1mm}
+h2{font-size:9pt;margin-bottom:1mm}.face{width:min(100%,15mm)}.number{font-size:6pt}figure{padding:1mm}figcaption{font-size:7pt}
+}
+/* Keep the hour labels beside the clocks and the time sequence intact. */
+#field{gap:0;overflow:auto;border:1px solid #d3dff2;border-radius:16px;background:white}
+.row{display:grid;grid-template-columns:clamp(76px,12vw,118px) minmax(0,1fr);gap:0;align-items:stretch;min-width:var(--row-width);padding:0;border:0;border-radius:0}
+.row+.row{border-top:1px solid #d3dff2}
+.row h2{display:grid;align-content:center;position:sticky;left:0;z-index:1;margin:0;padding:8px;background:#e2ecfd;border-right:1px solid #d3dff2}
+.row .clocks{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:2px;padding:3px}
+.row .clocks.split{grid-template-columns:minmax(0,1.618034fr) minmax(0,1fr);gap:0;padding:3px 0}
+.clock-group{display:grid;grid-template-columns:repeat(var(--group-count),minmax(0,1fr));gap:2px;padding:0 3px}
+.clock-group+.clock-group{border-left:2px solid #9eafc9}
+.row figure{border-radius:4px}
+@media print{
+  #field{overflow:visible}
+  .row{min-width:0;grid-template-columns:21mm minmax(0,1fr)}
+  .row h2{position:static;padding:1mm 2mm}
+  .clock-group{padding:0 1mm}
+}
+</style>
+</head>
+<body>
+<main>
+<header><span class="logo" aria-hidden="true">◷</span><div><h1>Het Grote Klokkenveld</h1><p>Lees de wijzers en ontdek hoe je de tijd zegt.</p></div></header>
+<section class="controls" aria-label="Instellingen voor het klokkenveld">
+<label>Welke tijden?
+<select id="step"><option value="15">Hele uren en kwartieren</option><option value="60">Hele uren</option><option value="30">Hele en halve uren</option><option value="5">Elke vijf minuten</option></select></label>
+<label>Welke uren?
+<select id="hour"><option value="all">Alle uren</option></select></label>
+<label>Volgorde
+<select id="order"><option value="spoken">Rond het uitgesproken uur</option><option value="digital">Op digitale volgorde</option></select></label>
+<label>Onder de klok
+<select id="labels"><option value="words">Tijd in woorden</option><option value="digital">Digitale tijd (24 uur)</option><option value="both">Woorden en digitale tijd</option><option value="blank">Invulregel</option></select></label>
+<button id="share" class="primary" type="button">Kopieer link</button><button id="print" type="button">Print / PDF</button>
+<p id="status" role="status"></p><input hidden readonly id="manual" aria-label="Link naar dit klokkenveld">
+</section>
+<p class="legend"><b>Korte wijzer</b> = uur · <b>Lange wijzer</b> = minuten</p>
+<section id="field" aria-label="Klokkenveld"></section>
+<noscript>Zet JavaScript aan om het klokkenveld te gebruiken.</noscript>
+</main>
+<script>
+'use strict';
+const minutes = [0,5,10,15,20,25,30,35,40,45,50,55];
+const phrases = ['% uur','5 over %','10 over %','Kwart over %','10 voor half %','5 voor half %','Half %','5 over half %','10 over half %','Kwart voor %','10 voor %','5 voor %'];
+const hours = [1,2,3,4,5,6,7,8,9,10,11,12];
+const names = ['','één','twee','drie','vier','vijf','zes','zeven','acht','negen','tien','elf','twaalf'];
+const byId = id => document.getElementById(id);
+const fields = ['step','hour','order','labels'].map(byId);
+hours.forEach(hour => byId('hour').add(new Option(hour + ' uur', hour)));
+function readOptions() {
+  const url = new URL(location.href);
+  fields.forEach(field => {
+    const choice = url.searchParams.get(field.id);
+    field.selectedIndex = 0;
+    if (Array.from(field.options).some(option => option.value === choice)) field.value = choice;
+  });
+}
+function displayHour(hour) { return hour % 12 || 12; }
+function timeFor(row, minute, order) {
+  const actual = (row + 12 - (order === 'spoken' && minute >= 20 ? 1 : 0)) % 12;
+  const spoken = displayHour(actual + (minute >= 20 ? 1 : 0));
+  return {actual, spoken};
+}
+function pad(number) { return String(number).padStart(2,'0'); }
+function make(tag, className, content) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (content) node.textContent = content;
+  return node;
+}
+function clock(actual, minute, label) {
+  const face = make('div','face');
+  face.setAttribute('role','img');
+  face.setAttribute('aria-label',label);
+  for (const number of hours) {
+    const angle = number * Math.PI / 6;
+    const marker = make('span','number',number);
+    marker.style.left = 50 + Math.sin(angle) * 39 + '%';
+    marker.style.top = 50 - Math.cos(angle) * 39 + '%';
+    face.append(marker);
+  }
+  const short = make('span','hand');
+  const long = make('span','hand minute');
+  short.style.transform = 'translateX(-50%) rotate(' + (actual * 30 + minute / 2) + 'deg)';
+  long.style.transform = 'translateX(-50%) rotate(' + (minute * 6) + 'deg)';
+  face.append(short,long,make('span','pin'));
+  return face;
+}
+function render() {
+  const [step, selected, order, labels] = fields.map(field => field.value);
+  const columnMinutes = minutes.filter(minute => minute % Number(step) === 0);
+  if (order === 'spoken') columnMinutes.sort((a,b) => (a+40)%60 - (b+40)%60);
+  const field = byId('field');
+  field.replaceChildren();
+  field.style.setProperty('--count',columnMinutes.length);
+  field.style.setProperty('--row-width', (82 + columnMinutes.length * 72) + 'px');
+  field.tabIndex = 0;
+  const hasSplit = order === 'spoken' && columnMinutes.some(minute => minute >= 20);
+  const rowHours = order === 'spoken' ? [12, ...hours.slice(0,11)] : hours;
+  for (const rowHour of selected === 'all' ? rowHours : [Number(selected)]) {
+    const row = make('section','row');
+    const title = order === 'spoken' ? 'Rond ' + names[rowHour] : rowHour + ' uur';
+    const cards = make('div',hasSplit ? 'clocks split' : 'clocks');
+    const before = make('div','clock-group');
+    const after = make('div','clock-group');
+    if (hasSplit) {
+      const splitIndex = columnMinutes.findIndex(minute => minute === 0);
+      before.style.setProperty('--group-count',splitIndex);
+      after.style.setProperty('--group-count',columnMinutes.length - splitIndex);
+      cards.append(before,after);
+    }
+    for (const minute of columnMinutes) {
+      const {actual, spoken} = timeFor(rowHour,minute,order);
+      const words = phrases[minute/5].replace('%',names[spoken]);
+      const digital = pad(actual) + ':' + pad(minute) + ' / ' + pad(actual+12) + ':' + pad(minute);
+      const card = make('figure',minute % 15 === 0 ? 'quarter' : '');
+      card.append(clock(actual,minute,labels === 'blank' ? 'Analoge oefenklok' : 'Analoge klok, ' + words));
+      const caption = make('figcaption');
+      if (labels === 'blank') {
+        caption.append(make('span','blank'));
+        caption.setAttribute('aria-label','Schrijf hier de tijd');
+      } else {
+        if (labels !== 'digital') caption.append(make('div','',words));
+        if (labels !== 'words') caption.append(make('div','',digital));
+      }
+      card.append(caption);
+      const group = hasSplit ? (minute >= 20 ? before : after) : cards;
+      group.append(card);
+    }
+    row.append(make('h2','',title),cards);
+    field.append(row);
+  }
+}
+function variationUrl() {
+  const url = new URL(location.href);
+  for (const field of fields) url.searchParams.set(field.id,field.value);
+  return url;
+}
+readOptions();
+render();
+for (const field of fields) field.addEventListener('change', () => {
+  history.replaceState(null,'',variationUrl());
+  byId('status').textContent = '';
+  byId('manual').hidden = true;
+  render();
+});
+window.addEventListener('popstate', () => { readOptions(); render(); });
+byId('print').addEventListener('click', () => window.print());
+byId('share').addEventListener('click', async () => {
+  const link = variationUrl().href;
+  try {
+    await navigator.clipboard.writeText(link);
+    byId('status').textContent = 'Link gekopieerd.';
+  } catch {
+    const manual = byId('manual');
+    manual.hidden = false;
+    manual.value = link;
+    manual.focus();
+    manual.select();
+    byId('status').textContent = 'Kopieer de geselecteerde link.';
+  }
+});
+</script>
+</body>
+</html>
